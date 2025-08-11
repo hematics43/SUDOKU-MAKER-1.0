@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>N-th Sudoku — Editable + PDF (N-per-page) + Font & Color</title>
+
+<!-- jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+  :root{
+    --cell:46px; --gap:4px; --bold:3px; --thin:1px; --font:system-ui,Segoe UI,Roboto,Arial;
+  }
+  body{font-family:var(--font); display:flex; min-height:100vh; padding:20px; background:#f3f6fb; color:#111;}
+  .container{margin:auto; width:980px; background:#fff; padding:18px; border-radius:12px; box-shadow:0 12px 30px rgba(10,20,50,0.08);}
+  h1{margin:0 0 12px; font-size:18px;}
+  .controls{display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:12px;}
+  .controls label{font-size:13px; color:#333; display:flex; gap:6px; align-items:center;}
+  input[type=number], select, button, input[type=range] { padding:8px 10px; border-radius:8px; border:1px solid #ddd; font-size:13px; }
+  button{cursor:pointer; background:#0b69ff; color:white; border:none;}
+  #board{display:grid; grid-template-columns: repeat(9, var(--cell)); gap:var(--gap); margin-top:12px; width: calc(var(--cell) * 9 + var(--gap) * 8); }
+  .cell{ width:var(--cell); height:var(--cell); display:flex; align-items:center; justify-content:center; background:#fff; border-radius:6px; box-sizing:border-box; border:var(--thin) solid #ddd; }
+  .cell.prefilled{ background:#eef5ff; }
+  .cell input{ width:100%; height:100%; text-align:center; border:none; outline:none; font-weight:600; background:transparent; font-family:inherit; }
+  .cell[data-r="2"], .cell[data-r="5"]{ border-bottom: var(--bold) solid #888; }
+  .cell[data-r="3"], .cell[data-r="6"]{ border-top: var(--bold) solid #888; }
+  .cell[data-c="2"], .cell[data-c="5"]{ border-right: var(--bold) solid #888; }
+  .cell[data-c="3"], .cell[data-c="6"]{ border-left: var(--bold) solid #888; }
+
+  .row { display:flex; gap:10px; align-items:center; margin-top:10px; flex-wrap:wrap; }
+  .small { font-size:13px; color:#444; }
+  .info { margin-top:12px; padding:8px; border-radius:8px; background:#fbfdff; border:1px dashed #eee; font-family:monospace; font-size:13px; white-space:pre-wrap; }
+  .muted { color:#666; font-size:13px; }
+  .btn-ghost { background:transparent; color:#0b69ff; border:1px solid #dbe7ff; }
+  .color-sample{ width:22px; height:22px; border-radius:6px; border:1px solid #ccc; display:inline-block; vertical-align:middle; }
+</style>
+</head>
+<body>
+<div class="container" role="main">
+  <h1>N-th Sudoku — Editable + PDF export (N-per-page) + Font & Color</h1>
+
+  <div class="controls">
+    <label>Seed (N): <input id="seed" type="number" value="1" min="0" /></label>
+    <label>Difficulty:
+      <select id="difficulty">
+        <option value="36">Easy (36 clues)</option>
+        <option value="32" selected>Medium (32 clues)</option>
+        <option value="28">Hard (28 clues)</option>
+        <option value="24">Very Hard (24 clues)</option>
+      </select>
+    </label>
+
+    <button id="gen">Generate</button>
+    <button id="solveBtn">Show Solution</button>
+    <button id="clearUser">Clear Entries</button>
+
+    <label>Prefilled color: <input id="prefillColor" type="color" value="#0b3d91" /></label>
+    <label>User color: <input id="userColor" type="color" value="#0b69ff" /></label>
+
+    <label>Font size: <input id="fontSize" type="range" min="10" max="26" value="18" /></label>
+    <span id="fontSizeVal" class="muted">18px</span>
+  </div>
+
+  <div class="controls">
+    <label>PDF: puzzles per page:
+      <select id="perPage">
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="4" selected>4</option>
+        <option value="6">6</option>
+        <option value="9">9</option>
+      </select>
+    </label>
+
+    <label>From seed: <input id="pdfFrom" type="number" value="1" min="0" /></label>
+    <label>To seed: <input id="pdfTo" type="number" value="4" min="0" /></label>
+
+    <label><input id="includeSolutions" type="checkbox" checked /> Include solutions</label>
+
+    <button id="downloadPdf">Download PDF</button>
+  </div>
+
+  <div class="row">
+    <button id="prev">◀ Prev</button>
+    <button id="next">Next ▶</button>
+    <label class="small">Shuffle seed: <input id="randomSeed" type="checkbox" /></label>
+    <button id="copy" class="btn-ghost">Copy puzzle text</button>
+  </div>
+
+  <div id="board" aria-label="Sudoku board" role="grid"></div>
+
+  <div class="info" id="info">Ready.</div>
+</div>
+
+<script>
+/* ---------- seeded RNG (mulberry32) ---------- */
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t ^= t + Math.imul(t ^ t >>> 7, 61 | t) >>> 0;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function seededRandomInt(rng, n){ return Math.floor(rng() * n); }
+
+/* ---------- Sudoku board helpers ---------- */
+function emptyBoard(){
+  return Array.from({length:9}, ()=>Array(9).fill(0));
+}
+function copyBoard(b){ return b.map(r=>r.slice()); }
+
+/* ---------- solver (backtracking) with solution counting) ---------- */
+function findEmpty(b){
+  for(let r=0;r<9;r++) for(let c=0;c<9;c++) if(!b[r][c]) return [r,c];
+  return null;
+}
+function isValid(b,r,c,val){
+  for(let i=0;i<9;i++){
+    if(b[r][i]===val) return false;
+    if(b[i][c]===val) return false;
+  }
+  const br = Math.floor(r/3)*3, bc = Math.floor(c/3)*3;
+  for(let rr=0;rr<3;rr++) for(let cc=0;cc<3;cc++){
+    if(b[br+rr][bc+cc]===val) return false;
+  }
+  return true;
+}
+
+/* Solve and optionally count solutions up to limit */
+function solveCount(board, limit=2){
+  const b = copyBoard(board);
+  let count = 0;
+  function dfs(){
+    if(count>=limit) return;
+    const pos = findEmpty(b);
+    if(!pos){ count++; return; }
+    const [r,c] = pos;
+    for(let val=1; val<=9; val++){
+      if(isValid(b,r,c,val)){
+        b[r][c] = val;
+        dfs();
+        b[r][c] = 0;
+        if(count>=limit) return;
+      }
+    }
+  }
+  dfs();
+  return count;
+}
+
+/* Classic backtracking generator using supplied rng */
+function generateFullSolution(rng){
+  const grid = emptyBoard();
+  function shuffle(arr){
+    for(let i=arr.length-1;i>0;i--){
+      const j = seededRandomInt(rng, i+1);
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+  }
+
+  // Pre-fill diagonal blocks
+  for(let block=0; block<3; block++){
+    const br = block*3;
+    const nums = [1,2,3,4,5,6,7,8,9];
+    shuffle(nums);
+    let idx=0;
+    for(let rr=0;rr<3;rr++) for(let cc=0;cc<3;cc++){
+      grid[br+rr][br+cc] = nums[idx++];
+    }
+  }
+
+  function fill(){
+    for(let r=0;r<9;r++){
+      for(let c=0;c<9;c++){
+        if(grid[r][c]===0){
+          const nums = [1,2,3,4,5,6,7,8,9];
+          shuffle(nums);
+          for(const n of nums){
+            if(isValid(grid,r,c,n)){
+              grid[r][c]=n;
+              if(fill()) return true;
+              grid[r][c]=0;
+            }
+          }
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  if(!fill()) return generateFullSolution(rng);
+  return grid;
+}
+
+/* Build puzzle by trying to remove cells while preserving unique solution */
+function buildPuzzleFromSolution(solution, clueTarget, rng){
+  let puzzle = copyBoard(solution);
+  const cells = [];
+  for(let r=0;r<9;r++) for(let c=0;c<9;c++) cells.push([r,c]);
+  // shuffle cells
+  for(let i=cells.length-1;i>0;i--){
+    const j = seededRandomInt(rng, i+1);
+    [cells[i], cells[j]] = [cells[j], cells[i]];
+  }
+  let removed = 0;
+  const totalToRemove = 81 - clueTarget;
+  for(const [r,c] of cells){
+    if(removed >= totalToRemove) break;
+    const old = puzzle[r][c];
+    puzzle[r][c] = 0;
+    const count = solveCount(puzzle, 2);
+    if(count !== 1){
+      puzzle[r][c] = old;
+    } else {
+      removed++;
+    }
+  }
+  return puzzle;
+}
+
+/* ---------- UI wiring ---------- */
+const boardEl = document.getElementById('board');
+const seedInput = document.getElementById('seed');
+const genBtn = document.getElementById('gen');
+const diffSelect = document.getElementById('difficulty');
+const infoEl = document.getElementById('info');
+const solveBtn = document.getElementById('solveBtn');
+const clearUserBtn = document.getElementById('clearUser');
+const prevBtn = document.getElementById('prev');
+const nextBtn = document.getElementById('next');
+const randomSeedCheckbox = document.getElementById('randomSeed');
+const perPageSelect = document.getElementById('perPage');
+const pdfFrom = document.getElementById('pdfFrom');
+const pdfTo = document.getElementById('pdfTo');
+const includeSolutionsCheckbox = document.getElementById('includeSolutions');
+const downloadPdfBtn = document.getElementById('downloadPdf');
+const copyBtn = document.getElementById('copy');
+
+const prefillColorInput = document.getElementById('prefillColor');
+const userColorInput = document.getElementById('userColor');
+const fontSizeRange = document.getElementById('fontSize');
+const fontSizeVal = document.getElementById('fontSizeVal');
+
+let current = { seed: 1, puzzle: null, solution: null, clues: null, prefilledMask: null };
+
+/* Render board in DOM (editable) */
+function renderBoard(puzzle, prefilledMask){
+  boardEl.innerHTML = '';
+  const fontPx = fontSizeRange.value + 'px';
+  document.documentElement.style.setProperty('--cell', Math.max(36, parseInt(fontSizeRange.value)*2.6) + 'px');
+
+  for(let r=0;r<9;r++){
+    for(let c=0;c<9;c++){
+      const val = puzzle[r][c];
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.dataset.r = r; cell.dataset.c = c;
+      if(prefilledMask && prefilledMask[r][c]){
+        cell.classList.add('prefilled');
+        cell.innerHTML = `<input value="${val}" readonly />`;
+      } else {
+        cell.innerHTML = `<input maxlength="1" inputmode="numeric" pattern="[1-9]" />`;
+        const inp = cell.firstChild;
+        if(val) inp.value = val;
+      }
+      // set input styles
+      const inp = cell.firstChild;
+      inp.style.fontSize = fontPx;
+      inp.style.color = prefilledMask && prefilledMask[r][c] ? prefillColorInput.value : userColorInput.value;
+      // user editable if not prefilled
+      if(prefilledMask && prefilledMask[r][c]) inp.readOnly = true;
+      else {
+        inp.addEventListener('input', ()=>{ onUserInput(); validateBoard(); });
+        inp.addEventListener('keydown', (e)=> {
+          // allow digits 1-9 and backspace
+          if((e.key >= '1' && e.key <= '9') || e.key === 'Backspace' || e.key === 'Delete' || e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Tab') {
+            return;
+          } else {
+            e.preventDefault();
+          }
+        });
+      }
+      boardEl.appendChild(cell);
+    }
+  }
+  validateBoard();
+}
+
+/* Read current DOM into board array (0 for empty) */
+function domToBoard(){
+  const b = emptyBoard();
+  for(let r=0;r<9;r++){
+    for(let c=0;c<9;c++){
+      const idx = r*9 + c;
+      const cell = boardEl.children[idx];
+      const v = cell.firstChild.value;
+      const n = parseInt(v, 10);
+      b[r][c] = Number.isInteger(n) ? n : 0;
+    }
+  }
+  return b;
+}
+
+/* Validate current board and highlight conflicts */
+function validateBoard(){
+  // clear styles
+  for(const cell of boardEl.children) cell.style.boxShadow = '';
+  const b = domToBoard();
+  for(let r=0;r<9;r++){
+    for(let c=0;c<9;c++){
+      const v = b[r][c];
+      if(v === 0) continue;
+      // if it's a prefilled cell, we don't mark it wrong (unless it's invalid in puzzle)
+      const cell = boardEl.children[r*9 + c];
+      cell.firstChild.style.color = cell.classList.contains('prefilled') ? prefillColorInput.value : userColorInput.value;
+      if(!isValid(b, r, c, v)){
+        // mark as conflict (red text)
+        cell.firstChild.style.color = '#c0392b';
+        cell.style.boxShadow = 'inset 0 0 0 1px rgba(192,57,43,0.12)';
+      }
+    }
+  }
+}
+
+/* Called when user types */
+function onUserInput(){
+  // we could add pencil marks or auto-advance — keep simple
+}
+
+/* Show info */
+function showInfo(text){ infoEl.textContent = text; }
+
+/* Generate the puzzle and render */
+async function generateFromSeed(seed, clueTarget, rng){
+  showInfo('Generating solution...');
+  await new Promise(r=>setTimeout(r,8));
+  const solution = generateFullSolution(rng);
+  showInfo('Building puzzle...');
+  await new Promise(r=>setTimeout(r,8));
+  const puzzle = buildPuzzleFromSolution(solution, clueTarget, rng);
+  const clues = puzzle.flat().filter(x=>x).length;
+  const prefilledMask = puzzle.map(row => row.map(v => !!v));
+  current = { seed, puzzle, solution, clues, prefilledMask };
+  renderBoard(puzzle, prefilledMask);
+  showInfo(`Seed ${seed} · clues ${clues} (target ${clueTarget})`);
+}
+
+/* helpers */
+function getSeed(){
+  const useRandom = randomSeedCheckbox.checked;
+  if(useRandom){
+    const r = Math.floor(Math.random()*1e9);
+    seedInput.value = r;
+    return r;
+  }
+  const s = parseInt(seedInput.value,10);
+  return isNaN(s) ? 1 : s;
+}
+
+/* Wire buttons */
+genBtn.addEventListener('click', ()=>{
+  const seed = getSeed();
+  const rng = mulberry32(seed >>> 0);
+  const clues = parseInt(diffSelect.value,10);
+  generateFromSeed(seed, clues, rng);
+});
+
+solveBtn.addEventListener('click', ()=>{
+  if(!current.solution) return showInfo('Generate first.');
+  renderBoard(current.solution, current.solution.map(r=>r.map(v=>!!v)));
+  showInfo(`Showing solution (seed ${current.seed})`);
+});
+
+clearUserBtn.addEventListener('click', ()=>{
+  if(!current.puzzle) return showInfo('Generate first.');
+  // re-render puzzle only prefilled
+  renderBoard(current.puzzle, current.prefilledMask);
+  showInfo('User entries cleared.');
+});
+
+prevBtn.addEventListener('click', ()=>{
+  let s = getSeed();
+  s = Math.max(0, s-1);
+  seedInput.value = s;
+  genBtn.click();
+});
+nextBtn.addEventListener('click', ()=>{
+  let s = getSeed();
+  s = s+1;
+  seedInput.value = s;
+  genBtn.click();
+});
+
+copyBtn.addEventListener('click', ()=>{
+  if(!current.puzzle) return showInfo('Generate first.');
+  const b = domToBoard();
+  const text = b.map(r=>r.map(c=>c||'.').join(' ')).join('\n');
+  navigator.clipboard?.writeText(text).then(()=>showInfo('Copied puzzle text.'), ()=>showInfo('Copy failed.'));
+});
+
+/* Color & font listeners */
+prefillColorInput.addEventListener('input', ()=> validateBoard());
+userColorInput.addEventListener('input', ()=> validateBoard());
+fontSizeRange.addEventListener('input', ()=>{
+  fontSizeVal.textContent = fontSizeRange.value + 'px';
+  if(current.puzzle) renderBoard(current.puzzle, current.prefilledMask);
+});
+
+/* Initial render */
+document.addEventListener('DOMContentLoaded', ()=>{ genBtn.click(); });
+
+/* ---------- PDF export (multiple puzzles per page) ---------- */
+const { jsPDF } = window.jspdf || {};
+
+function drawGridOnPDF(doc, puzzle, x, y, cellSize = 10, fontSize = 10, prefillColor = '#0b3d91', includeBold=true){
+  // Draw cells
+  for(let i=0;i<=9;i++){
+    doc.setLineWidth((includeBold && (i%3===0)) ? 0.6 : 0.15);
+    doc.line(x, y + i*cellSize, x + 9*cellSize, y + i*cellSize);
+    doc.line(x + i*cellSize, y, x + i*cellSize, y + 9*cellSize);
+  }
+  // Numbers: draw prefilled in prefillColor, others black
+  doc.setFont('helvetica', 'normal');
+  for(let r=0;r<9;r++){
+    for(let c=0;c<9;c++){
+      const v = puzzle[r][c];
+      if(v){
+        // set color for prefilled vs blank (in puzzle export prefilled show; blanks empty)
+        doc.setTextColor(prefillColor);
+        doc.setFontSize(fontSize);
+        doc.text(String(v), x + c*cellSize + cellSize/2, y + r*cellSize + cellSize*0.78, { align: 'center' });
+      }
+    }
+  }
+  // restore color
+  doc.setTextColor('#000000');
+}
+
+/* Generate puzzle for given seed (returns puzzle and solution) */
+async function generatePuzzleForPDF(seed, clueTarget){
+  await new Promise(r=>setTimeout(r,6));
+  const rng = mulberry32(seed >>> 0);
+  const solution = generateFullSolution(rng);
+  const puzzle = buildPuzzleFromSolution(solution, clueTarget, rng);
+  return { puzzle, solution };
+}
+
+/* Layout: depending on perPage (1,2,4,6,9) create rows/cols */
+function perPageGrid(perPage){
+  if(perPage === 1) return { rows:1, cols:1 };
+  if(perPage === 2) return { rows:1, cols:2 };
+  if(perPage === 4) return { rows:2, cols:2 };
+  if(perPage === 6) return { rows:2, cols:3 };
+  if(perPage === 9) return { rows:3, cols:3 };
+  return { rows:2, cols:2 };
+}
+
+downloadPdfBtn.addEventListener('click', async ()=>{
+  let from = parseInt(pdfFrom.value,10);
+  let to = parseInt(pdfTo.value,10);
+  const perPage = parseInt(perPageSelect.value,10);
+  const includeSolutions = includeSolutionsCheckbox.checked;
+  const clueTarget = parseInt(diffSelect.value,10);
+  const pdfFontSize = Math.max(6, parseInt(fontSizeRange.value,10)); // base font size mapping
+  const prefillColor = prefillColorInput.value;
+
+  if(isNaN(from) || isNaN(to)) return alert('Enter valid range.');
+  if(from > to) return alert('From must be ≤ To.');
+
+  const maxRange = 200;
+  if(to - from + 1 > maxRange){
+    if(!confirm(`You are generating ${to-from+1} puzzles — this may take a while. Continue?`)) return;
+  }
+
+  showInfo(`Preparing PDF for seeds ${from} → ${to} ...`);
+  await new Promise(r=>setTimeout(r,8));
+
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const margin = 10;
+  const grid = perPageGrid(perPage);
+  const usableW = pageW - margin*2;
+  const usableH = pageH - margin*2;
+  // Each puzzle area:
+  const cellAreaW = usableW / grid.cols;
+  const cellAreaH = usableH / grid.rows;
+  const cellSize = Math.min(cellAreaW / 9, cellAreaH / 9, 12); // mm
+  const puzzleW = cellSize * 9;
+  const puzzleH = cellSize * 9;
+  const xPad = (cellAreaW - puzzleW) / 2;
+  const yPad = (cellAreaH - puzzleH) / 2;
+
+  let addedAny = false;
+  let firstPage = true;
+  let puzzlesOnCurrentPage = 0;
+
+  for(let seed = from; seed <= to; seed++){
+    // compute position in grid
+    if(puzzlesOnCurrentPage === 0 && !firstPage) doc.addPage();
+    firstPage = false;
+
+    showInfo(`Generating seed ${seed} ...`);
+    const { puzzle, solution } = await generatePuzzleForPDF(seed, clueTarget);
+    const idx = puzzlesOnCurrentPage;
+    const row = Math.floor(idx / grid.cols);
+    const col = idx % grid.cols;
+    const x = margin + col * cellAreaW + xPad;
+    const y = margin + row * cellAreaH + yPad;
+
+    // header
+    doc.setFontSize(Math.max(8, Math.floor(cellSize*0.9)));
+    doc.text(`Seed ${seed}`, x, y - 3);
+
+    // draw puzzle (only prefilled numbers visible)
+    // create a puzzle display with prefilled only
+    const prefilledOnly = puzzle.map(r => r.map(v => v));
+    drawGridOnPDF(doc, prefilledOnly, x, y, cellSize, Math.max(6, Math.round(cellSize*0.9)), prefillColor, true);
+
+    puzzlesOnCurrentPage++;
+    addedAny = true;
+
+    // when page full, reset counter
+    if(puzzlesOnCurrentPage >= (grid.rows * grid.cols)){
+      puzzlesOnCurrentPage = 0;
+    }
+  }
+
+  // Optionally add solution pages after puzzles (one puzzle per page)
+  if(includeSolutions){
+    for(let seed = from; seed <= to; seed++){
+      showInfo(`Adding solution for seed ${seed} ...`);
+      const { puzzle, solution } = await generatePuzzleForPDF(seed, clueTarget);
+      doc.addPage();
+      const x = margin;
+      const y = margin+6;
+      doc.setFontSize(12);
+      doc.text(`Solution — Seed ${seed}`, x, y-4);
+      // draw full solution centered and fairly large
+      const cs = Math.min((pageW - margin*2)/9, (pageH - margin*2 - 10)/9, 16);
+      drawGridOnPDF(doc, solution, x+((pageW-margin*2) - cs*9)/2, y, cs, Math.max(8, Math.round(cs*0.9)), prefillColor, true);
+    }
+  }
+
+  if(!addedAny) return showInfo('No puzzles generated.');
+
+  const filename = `sudoku_${from}_to_${to}.pdf`;
+  doc.save(filename);
+  showInfo(`PDF saved: ${filename}`);
+});
+
+/* Validate occasionally while user types */
+setInterval(()=>{ if(current.puzzle) validateBoard(); }, 1000);
+
+</script>
+</body>
+</html>

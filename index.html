@@ -3,12 +3,9 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Sudoku Solver</title>
+<title>Sudoku Solver with Infinite Generator & Seed ID</title>
 <style>
-  /* Reset and base */
-  * {
-    box-sizing: border-box;
-  }
+  * { box-sizing: border-box; }
   body {
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     background: #222831;
@@ -20,10 +17,7 @@
     align-items: center;
     min-height: 100vh;
   }
-  h1 {
-    margin-bottom: 5px;
-    font-weight: 700;
-  }
+  h1 { margin-bottom: 5px; font-weight: 700; }
   p.instructions {
     color: #cccccc;
     margin-top: 0;
@@ -32,7 +26,6 @@
     max-width: 400px;
     text-align: center;
   }
-
   .container {
     background: #393e46;
     padding: 25px;
@@ -41,12 +34,19 @@
     max-width: 460px;
     width: 100%;
   }
-
+  #info {
+    margin-bottom: 15px;
+    font-size: 0.95rem;
+    color: #00adb5;
+    font-weight: 600;
+    display: flex;
+    justify-content: space-between;
+    user-select: none;
+  }
   table {
     border-collapse: collapse;
     margin: 0 auto 20px auto;
   }
-
   td {
     border: 1px solid #222831;
     width: 45px;
@@ -55,15 +55,8 @@
     background: #eeeeee;
     box-shadow: inset 0 0 3px #bbb;
   }
-
-  /* 3x3 block thicker borders */
-  td:nth-child(3), td:nth-child(6) {
-    border-right: 3px solid #00adb5;
-  }
-  tr:nth-child(3) td, tr:nth-child(6) td {
-    border-bottom: 3px solid #00adb5;
-  }
-
+  td:nth-child(3), td:nth-child(6) { border-right: 3px solid #00adb5; }
+  tr:nth-child(3) td, tr:nth-child(6) td { border-bottom: 3px solid #00adb5; }
   input {
     width: 100%;
     height: 100%;
@@ -84,8 +77,6 @@
     font-weight: 700;
     cursor: text;
   }
-
-  /* Buttons */
   .btn-group {
     display: flex;
     justify-content: center;
@@ -103,71 +94,96 @@
     transition: background-color 0.25s ease;
     box-shadow: 0 5px 10px #00adb588;
   }
-  button:hover {
-    background-color: #028f95;
-  }
-  button:active {
-    box-shadow: none;
-    transform: translateY(2px);
-  }
-
-  /* Responsive */
+  button:hover { background-color: #028f95; }
+  button:active { box-shadow: none; transform: translateY(2px); }
   @media (max-width: 500px) {
-    td {
-      width: 38px;
-      height: 38px;
-    }
-    input {
-      font-size: 20px;
-    }
-    button {
-      font-size: 14px;
-      padding: 10px 20px;
-    }
+    td { width: 38px; height: 38px; }
+    input { font-size: 20px; }
+    button { font-size: 14px; padding: 10px 20px; }
   }
 </style>
 </head>
 <body>
 
 <h1>Sudoku Solver</h1>
-<p class="instructions">Fill in the numbers (1-9) in the grid below and click <strong>Solve</strong>. Leave cells blank for unknown numbers.</p>
+<p class="instructions">Click "Generate New Puzzle" to create a fresh Sudoku puzzle with seed and difficulty info.</p>
 
 <div class="container">
+
+  <div id="info">
+    <div>Seed ID: <span id="seed-id">-</span></div>
+    <div>Difficulty: <span id="difficulty-name">-</span></div>
+  </div>
+
   <table id="sudoku-grid"></table>
 
   <div class="btn-group">
     <button onclick="solveSudoku()">Solve</button>
     <button onclick="clearGrid()">Clear</button>
+    <button onclick="generatePuzzle()">Generate New Puzzle</button>
   </div>
 </div>
 
 <script>
   const SIZE = 9;
   const grid = document.getElementById('sudoku-grid');
+  const seedIdElem = document.getElementById('seed-id');
+  const difficultyNameElem = document.getElementById('difficulty-name');
 
-  // Generate 9x9 input grid
-  for (let r = 0; r < SIZE; r++) {
-    const row = document.createElement('tr');
-    for (let c = 0; c < SIZE; c++) {
-      const cell = document.createElement('td');
-      const input = document.createElement('input');
-      input.setAttribute('type', 'text');
-      input.setAttribute('maxlength', '1');
-      input.setAttribute('id', `cell-${r}-${c}`);
-      input.autocomplete = "off";
-      input.oninput = () => {
-        // Only allow digits 1-9 or empty
-        if (!/^[1-9]$/.test(input.value)) {
-          input.value = '';
-        }
-      };
-      cell.appendChild(input);
-      row.appendChild(cell);
+  function createGrid() {
+    grid.innerHTML = '';
+    for (let r = 0; r < SIZE; r++) {
+      const row = document.createElement('tr');
+      for (let c = 0; c < SIZE; c++) {
+        const cell = document.createElement('td');
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.maxLength = 1;
+        input.id = `cell-${r}-${c}`;
+        input.autocomplete = 'off';
+        input.oninput = () => {
+          if (!/^[1-9]$/.test(input.value)) input.value = '';
+        };
+        cell.appendChild(input);
+        row.appendChild(cell);
+      }
+      grid.appendChild(row);
     }
-    grid.appendChild(row);
   }
 
-  // Get current board state from inputs
+  function isValid(board, row, col, num) {
+    for (let x = 0; x < SIZE; x++) {
+      if (board[row][x] === num) return false;
+      if (board[x][col] === num) return false;
+    }
+    const startRow = Math.floor(row / 3) * 3;
+    const startCol = Math.floor(col / 3) * 3;
+    for (let r = startRow; r < startRow + 3; r++) {
+      for (let c = startCol; c < startCol + 3; c++) {
+        if (board[r][c] === num) return false;
+      }
+    }
+    return true;
+  }
+
+  function solve(board) {
+    for (let row = 0; row < SIZE; row++) {
+      for (let col = 0; col < SIZE; col++) {
+        if (board[row][col] === 0) {
+          for (let num = 1; num <= 9; num++) {
+            if (isValid(board, row, col, num)) {
+              board[row][col] = num;
+              if (solve(board)) return true;
+              board[row][col] = 0;
+            }
+          }
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
   function getBoard() {
     const board = [];
     for (let r = 0; r < SIZE; r++) {
@@ -181,50 +197,18 @@
     return board;
   }
 
-  // Update grid with board values
   function updateBoard(board) {
     for (let r = 0; r < SIZE; r++) {
       for (let c = 0; c < SIZE; c++) {
-        document.getElementById(`cell-${r}-${c}`).value = board[r][c] === 0 ? '' : board[r][c];
+        const input = document.getElementById(`cell-${r}-${c}`);
+        input.value = board[r][c] === 0 ? '' : board[r][c];
+        input.disabled = board[r][c] !== 0;
+        input.style.color = board[r][c] !== 0 ? '#222831' : '#222831';
+        input.style.fontWeight = board[r][c] !== 0 ? '700' : '600';
+        input.style.backgroundColor = board[r][c] !== 0 ? '#d6d6d6' : '#eeeeee';
+        input.style.cursor = board[r][c] !== 0 ? 'default' : 'pointer';
       }
     }
-  }
-
-  // Check if placing num at board[row][col] is valid
-  function isValid(board, row, col, num) {
-    for (let x = 0; x < SIZE; x++) {
-      if (board[row][x] === num) return false; // Check row
-      if (board[x][col] === num) return false; // Check column
-    }
-    const startRow = Math.floor(row / 3) * 3;
-    const startCol = Math.floor(col / 3) * 3;
-    for (let r = startRow; r < startRow + 3; r++) {
-      for (let c = startCol; c < startCol + 3; c++) {
-        if (board[r][c] === num) return false;
-      }
-    }
-    return true;
-  }
-
-  // Backtracking solver
-  function solve(board) {
-    for (let row = 0; row < SIZE; row++) {
-      for (let col = 0; col < SIZE; col++) {
-        if (board[row][col] === 0) {
-          for (let num = 1; num <= 9; num++) {
-            if (isValid(board, row, col, num)) {
-              board[row][col] = num;
-              if (solve(board)) {
-                return true;
-              }
-              board[row][col] = 0;
-            }
-          }
-          return false; // no valid number found
-        }
-      }
-    }
-    return true; // solved
   }
 
   function solveSudoku() {
@@ -240,10 +224,158 @@
   function clearGrid() {
     for (let r = 0; r < SIZE; r++) {
       for (let c = 0; c < SIZE; c++) {
-        document.getElementById(`cell-${r}-${c}`).value = '';
+        const input = document.getElementById(`cell-${r}-${c}`);
+        input.value = '';
+        input.disabled = false;
+        input.style.color = '#222831';
+        input.style.fontWeight = '600';
+        input.style.backgroundColor = '#eeeeee';
+        input.style.cursor = 'pointer';
       }
     }
+    seedIdElem.textContent = '-';
+    difficultyNameElem.textContent = '-';
   }
+
+  // PRNG seeded with simple XORShift for repeatability with seed
+  function xorshift(seed) {
+    let x = seed || 88675123;
+    return function() {
+      x ^= x << 13;
+      x ^= x >> 17;
+      x ^= x << 5;
+      return (x < 0 ? ~x + 1 : x) % 1000000000;
+    }
+  }
+
+  function shuffle(array, randomFunc) {
+    for (let i = array.length - 1; i > 0; i--) {
+      const j = Math.floor(randomFunc() / 1000000000 * (i + 1));
+      [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+  }
+
+  function generateFullBoard(seed) {
+    const board = Array.from({length: SIZE}, () => Array(SIZE).fill(0));
+    const rand = xorshift(seed);
+
+    function fillBoard() {
+      for (let row = 0; row < SIZE; row++) {
+        for (let col = 0; col < SIZE; col++) {
+          if (board[row][col] === 0) {
+            let numbers = shuffle([1,2,3,4,5,6,7,8,9], rand);
+            for (let num of numbers) {
+              if (isValid(board, row, col, num)) {
+                board[row][col] = num;
+                if (fillBoard()) return true;
+                board[row][col] = 0;
+              }
+            }
+            return false;
+          }
+        }
+      }
+      return true;
+    }
+
+    fillBoard();
+    return board;
+  }
+
+  function removeCells(board, cluesTarget, seed) {
+    const puzzle = board.map(row => row.slice());
+    const rand = xorshift(seed + 1);
+
+    let attempts = 0;
+    const maxAttempts = 1000;
+
+    while (attempts < maxAttempts) {
+      let row = Math.floor(rand() / 1000000000 * SIZE);
+      let col = Math.floor(rand() / 1000000000 * SIZE);
+      if (puzzle[row][col] === 0) {
+        attempts++;
+        continue;
+      }
+      let backup = puzzle[row][col];
+      puzzle[row][col] = 0;
+
+      // Unique solution check simplified: count solutions up to 2 only
+      let solutions = 0;
+      function countSolutions(bd) {
+        if (solutions > 1) return; // early stop
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) {
+            if (bd[r][c] === 0) {
+              for (let n = 1; n <= 9; n++) {
+                if (isValid(bd, r, c, n)) {
+                  bd[r][c] = n;
+                  countSolutions(bd);
+                  bd[r][c] = 0;
+                }
+              }
+              return;
+            }
+          }
+        }
+        solutions++;
+      }
+
+      countSolutions(puzzle.map(r => r.slice()));
+
+      if (solutions !== 1) {
+        puzzle[row][col] = backup;
+        attempts++;
+      }
+
+      const filledCount = puzzle.flat().filter(x => x !== 0).length;
+      if (filledCount <= cluesTarget) break;
+    }
+
+    return puzzle;
+  }
+
+  // Determine difficulty from clues count
+  function getDifficultyFromClues(clues) {
+    if (clues >= 36) return 'Easy';
+    if (clues >= 28) return 'Medium';
+    return 'Hard';
+  }
+
+  function generatePuzzle() {
+    clearGrid();
+
+    // Generate a random seed for the puzzle
+    const seed = Math.floor(Math.random() * 1e9);
+
+    // Generate full solved board
+    const fullBoard = generateFullBoard(seed);
+
+    // Decide clues count randomly to simulate difficulty
+    // Easy: 36-40 clues, Medium: 28-35, Hard: 22-27
+    const clueRanges = {
+      easy: [36,40],
+      medium: [28,35],
+      hard: [22,27]
+    };
+
+    // Randomly pick a difficulty level weighted equally
+    const difficulties = ['easy', 'medium', 'hard'];
+    const chosenDifficulty = difficulties[Math.floor(Math.random() * difficulties.length)];
+    const [minClues, maxClues] = clueRanges[chosenDifficulty];
+    const cluesCount = Math.floor(Math.random() * (maxClues - minClues + 1)) + minClues;
+
+    // Remove cells to create puzzle
+    const puzzle = removeCells(fullBoard, cluesCount, seed);
+
+    updateBoard(puzzle);
+
+    seedIdElem.textContent = seed;
+    difficultyNameElem.textContent = getDifficultyFromClues(cluesCount);
+  }
+
+  createGrid();
+
 </script>
 
 </body>

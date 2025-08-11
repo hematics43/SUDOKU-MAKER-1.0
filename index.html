@@ -3,124 +3,263 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Sudoku Solver with Infinite Generator & Seed ID</title>
+<title>Sudoku Solver with Themes, Timer, PNG Export & Input Buttons</title>
 <style>
-  * { box-sizing: border-box; }
+  * {
+    box-sizing: border-box;
+  }
   body {
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    background: #222831;
-    color: #eeeeee;
+    background: var(--bg-color);
+    color: var(--text-color);
     margin: 0;
     padding: 40px 10px;
     display: flex;
     flex-direction: column;
     align-items: center;
     min-height: 100vh;
+    transition: background-color 0.3s ease, color 0.3s ease;
   }
-  h1 { margin-bottom: 5px; font-weight: 700; }
+  :root {
+    --bg-color: #222831;
+    --text-color: #eeeeee;
+    --primary-color: #00adb5;
+    --input-bg: #eeeeee;
+    --input-text: #222831;
+    --input-bg-disabled: #d6d6d6;
+    --btn-bg: #00adb5;
+    --btn-hover-bg: #028f95;
+  }
+  /* Light theme */
+  body.light {
+    --bg-color: #f0f0f0;
+    --text-color: #222831;
+    --primary-color: #0077cc;
+    --input-bg: #ffffff;
+    --input-text: #222831;
+    --input-bg-disabled: #cccccc;
+    --btn-bg: #0077cc;
+    --btn-hover-bg: #005fa3;
+  }
+  /* Dark theme */
+  body.dark {
+    --bg-color: #222831;
+    --text-color: #eeeeee;
+    --primary-color: #00adb5;
+    --input-bg: #eeeeee;
+    --input-text: #222831;
+    --input-bg-disabled: #d6d6d6;
+    --btn-bg: #00adb5;
+    --btn-hover-bg: #028f95;
+  }
+  /* Retro theme */
+  body.retro {
+    --bg-color: #fceabb;
+    --text-color: #53354a;
+    --primary-color: #f38181;
+    --input-bg: #fff4e3;
+    --input-text: #53354a;
+    --input-bg-disabled: #e1d5c9;
+    --btn-bg: #f38181;
+    --btn-hover-bg: #b84a4a;
+  }
+
+  h1 {
+    margin-bottom: 5px;
+    font-weight: 700;
+  }
   p.instructions {
-    color: #cccccc;
+    color: var(--text-color);
+    opacity: 0.8;
     margin-top: 0;
     font-size: 1rem;
     margin-bottom: 20px;
-    max-width: 400px;
+    max-width: 440px;
     text-align: center;
   }
   .container {
-    background: #393e46;
+    background: var(--primary-color);
     padding: 25px;
     border-radius: 15px;
-    box-shadow: 0 0 15px #00adb5aa;
+    box-shadow: 0 0 15px var(--primary-color)88;
     max-width: 460px;
     width: 100%;
   }
   #info {
     margin-bottom: 15px;
     font-size: 0.95rem;
-    color: #00adb5;
+    color: var(--input-bg);
     font-weight: 600;
     display: flex;
     justify-content: space-between;
     user-select: none;
   }
+  #info div span {
+    font-weight: 700;
+  }
   table {
     border-collapse: collapse;
-    margin: 0 auto 20px auto;
+    margin: 0 auto 15px auto;
+    background: var(--input-bg);
+    border-radius: 8px;
+    box-shadow: inset 0 0 8px #9999;
   }
   td {
     border: 1px solid #222831;
-    width: 45px;
-    height: 45px;
+    width: 48px;
+    height: 48px;
     padding: 0;
-    background: #eeeeee;
-    box-shadow: inset 0 0 3px #bbb;
+    position: relative;
   }
-  td:nth-child(3), td:nth-child(6) { border-right: 3px solid #00adb5; }
-  tr:nth-child(3) td, tr:nth-child(6) td { border-bottom: 3px solid #00adb5; }
+  /* Bold borders for 3x3 blocks */
+  td:nth-child(3), td:nth-child(6) {
+    border-right: 3px solid var(--primary-color);
+  }
+  tr:nth-child(3) td, tr:nth-child(6) td {
+    border-bottom: 3px solid var(--primary-color);
+  }
+  tr:first-child td {
+    border-top: 3px solid var(--primary-color);
+  }
+  td:first-child {
+    border-left: 3px solid var(--primary-color);
+  }
   input {
     width: 100%;
     height: 100%;
     border: none;
     outline: none;
     text-align: center;
-    font-size: 24px;
-    font-weight: 600;
-    color: #222831;
-    background: #eeeeee;
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--input-text);
+    background: var(--input-bg);
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     cursor: pointer;
     transition: background-color 0.2s ease;
+    user-select: none;
   }
   input:focus {
-    background: #00adb5;
-    color: white;
-    font-weight: 700;
+    background: var(--primary-color);
+    color: var(--input-bg);
     cursor: text;
+  }
+  input:disabled {
+    background: var(--input-bg-disabled);
+    cursor: default;
+    color: var(--input-text);
   }
   .btn-group {
     display: flex;
     justify-content: center;
-    gap: 15px;
+    gap: 12px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
   }
   button {
-    padding: 12px 25px;
+    padding: 12px 22px;
     border-radius: 8px;
     border: none;
-    background-color: #00adb5;
-    color: white;
+    background-color: var(--btn-bg);
+    color: var(--input-bg);
     font-size: 16px;
-    font-weight: 600;
+    font-weight: 700;
     cursor: pointer;
     transition: background-color 0.25s ease;
-    box-shadow: 0 5px 10px #00adb588;
+    box-shadow: 0 5px 10px var(--btn-bg)88;
+    user-select: none;
   }
-  button:hover { background-color: #028f95; }
-  button:active { box-shadow: none; transform: translateY(2px); }
+  button:hover {
+    background-color: var(--btn-hover-bg);
+  }
+  button:active {
+    box-shadow: none;
+    transform: translateY(2px);
+  }
+  #input-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 25px;
+    flex-wrap: wrap;
+  }
+  #input-buttons button {
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    font-size: 20px;
+    font-weight: 700;
+    border-radius: 50%;
+  }
+  #theme-select {
+    margin-bottom: 20px;
+    width: 100%;
+    font-size: 16px;
+    font-weight: 600;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  }
+  #timer {
+    font-weight: 700;
+    font-size: 1.1rem;
+    margin-bottom: 15px;
+    color: var(--input-bg);
+    user-select: none;
+    text-align: center;
+  }
   @media (max-width: 500px) {
-    td { width: 38px; height: 38px; }
-    input { font-size: 20px; }
-    button { font-size: 14px; padding: 10px 20px; }
+    td {
+      width: 38px;
+      height: 38px;
+    }
+    input {
+      font-size: 20px;
+    }
+    button {
+      font-size: 14px;
+      padding: 10px 18px;
+    }
+    #input-buttons button {
+      width: 36px;
+      height: 36px;
+      font-size: 18px;
+    }
   }
 </style>
 </head>
-<body>
+<body class="dark">
 
 <h1>Sudoku Solver</h1>
-<p class="instructions">Click "Generate New Puzzle" to create a fresh Sudoku puzzle with seed and difficulty info.</p>
+<p class="instructions">Use the buttons below or type numbers to fill the Sudoku. Generate puzzles, solve, clear, switch themes, download PNG, and track your time!</p>
 
 <div class="container">
-
   <div id="info">
     <div>Seed ID: <span id="seed-id">-</span></div>
     <div>Difficulty: <span id="difficulty-name">-</span></div>
   </div>
 
-  <table id="sudoku-grid"></table>
+  <select id="theme-select" title="Select Theme">
+    <option value="dark">Dark</option>
+    <option value="light">Light</option>
+    <option value="retro">Retro</option>
+  </select>
+
+  <div id="timer">Time: 00:00</div>
+
+  <table id="sudoku-grid" aria-label="Sudoku grid"></table>
+
+  <div id="input-buttons" aria-label="Number input buttons">
+    <!-- Buttons 1 to 9 inserted by JS -->
+  </div>
 
   <div class="btn-group">
-    <button onclick="solveSudoku()">Solve</button>
-    <button onclick="clearGrid()">Clear</button>
-    <button onclick="generatePuzzle()">Generate New Puzzle</button>
+    <button id="solve-btn" title="Solve the puzzle">Solve</button>
+    <button id="clear-btn" title="Clear the grid">Clear</button>
+    <button id="generate-btn" title="Generate a new puzzle">Generate New Puzzle</button>
+    <button id="download-btn" title="Download the Sudoku as PNG">Download PNG</button>
   </div>
 </div>
 
@@ -129,7 +268,18 @@
   const grid = document.getElementById('sudoku-grid');
   const seedIdElem = document.getElementById('seed-id');
   const difficultyNameElem = document.getElementById('difficulty-name');
+  const themeSelect = document.getElementById('theme-select');
+  const timerElem = document.getElementById('timer');
+  const inputButtonsDiv = document.getElementById('input-buttons');
+  const solveBtn = document.getElementById('solve-btn');
+  const clearBtn = document.getElementById('clear-btn');
+  const generateBtn = document.getElementById('generate-btn');
+  const downloadBtn = document.getElementById('download-btn');
 
+  let timerInterval = null;
+  let secondsElapsed = 0;
+
+  // Create Sudoku grid inputs
   function createGrid() {
     grid.innerHTML = '';
     for (let r = 0; r < SIZE; r++) {
@@ -141,8 +291,15 @@
         input.maxLength = 1;
         input.id = `cell-${r}-${c}`;
         input.autocomplete = 'off';
+        input.setAttribute('aria-label', `Row ${r+1} column ${c+1}`);
+        input.inputMode = "numeric";
+        input.pattern = "[1-9]";
+        input.spellcheck = false;
         input.oninput = () => {
           if (!/^[1-9]$/.test(input.value)) input.value = '';
+        };
+        input.onfocus = () => {
+          selectedCell = input;
         };
         cell.appendChild(input);
         row.appendChild(cell);
@@ -151,6 +308,34 @@
     }
   }
 
+  // Selected input for buttons
+  let selectedCell = null;
+  grid.addEventListener('click', e => {
+    if (e.target.tagName === 'INPUT') {
+      selectedCell = e.target;
+      e.target.focus();
+    }
+  });
+
+  // Add number input buttons 1-9
+  function createNumberButtons() {
+    inputButtonsDiv.innerHTML = '';
+    for(let i=1; i<=9; i++){
+      const btn = document.createElement('button');
+      btn.textContent = i;
+      btn.title = `Insert number ${i}`;
+      btn.addEventListener('click', () => {
+        if (selectedCell && !selectedCell.disabled) {
+          selectedCell.value = i;
+          selectedCell.focus();
+          selectedCell.dispatchEvent(new Event('input'));
+        }
+      });
+      inputButtonsDiv.appendChild(btn);
+    }
+  }
+
+  // Check if placing num at board[row][col] is valid
   function isValid(board, row, col, num) {
     for (let x = 0; x < SIZE; x++) {
       if (board[row][x] === num) return false;
@@ -166,6 +351,7 @@
     return true;
   }
 
+  // Backtracking solve
   function solve(board) {
     for (let row = 0; row < SIZE; row++) {
       for (let col = 0; col < SIZE; col++) {
@@ -184,6 +370,7 @@
     return true;
   }
 
+  // Get board numbers from inputs
   function getBoard() {
     const board = [];
     for (let r = 0; r < SIZE; r++) {
@@ -197,47 +384,40 @@
     return board;
   }
 
+  // Update inputs from board array
   function updateBoard(board) {
     for (let r = 0; r < SIZE; r++) {
       for (let c = 0; c < SIZE; c++) {
         const input = document.getElementById(`cell-${r}-${c}`);
         input.value = board[r][c] === 0 ? '' : board[r][c];
         input.disabled = board[r][c] !== 0;
-        input.style.color = board[r][c] !== 0 ? '#222831' : '#222831';
+        input.style.color = board[r][c] !== 0 ? 'var(--input-text)' : 'var(--input-text)';
         input.style.fontWeight = board[r][c] !== 0 ? '700' : '600';
-        input.style.backgroundColor = board[r][c] !== 0 ? '#d6d6d6' : '#eeeeee';
+        input.style.backgroundColor = board[r][c] !== 0 ? 'var(--input-bg-disabled)' : 'var(--input-bg)';
         input.style.cursor = board[r][c] !== 0 ? 'default' : 'pointer';
       }
     }
   }
 
-  function solveSudoku() {
-    const board = getBoard();
-    if (solve(board)) {
-      updateBoard(board);
-      alert('Solved!');
-    } else {
-      alert('No solution found for this puzzle.');
-    }
-  }
-
+  // Clear the grid and reset timer and info
   function clearGrid() {
     for (let r = 0; r < SIZE; r++) {
       for (let c = 0; c < SIZE; c++) {
         const input = document.getElementById(`cell-${r}-${c}`);
         input.value = '';
         input.disabled = false;
-        input.style.color = '#222831';
+        input.style.color = 'var(--input-text)';
         input.style.fontWeight = '600';
-        input.style.backgroundColor = '#eeeeee';
+        input.style.backgroundColor = 'var(--input-bg)';
         input.style.cursor = 'pointer';
       }
     }
     seedIdElem.textContent = '-';
     difficultyNameElem.textContent = '-';
+    resetTimer();
   }
 
-  // PRNG seeded with simple XORShift for repeatability with seed
+  // Seeded PRNG (Xorshift)
   function xorshift(seed) {
     let x = seed || 88675123;
     return function() {
@@ -248,6 +428,7 @@
     }
   }
 
+  // Shuffle with seeded random
   function shuffle(array, randomFunc) {
     for (let i = array.length - 1; i > 0; i--) {
       const j = Math.floor(randomFunc() / 1000000000 * (i + 1));
@@ -256,6 +437,7 @@
     return array;
   }
 
+  // Generate a full solved board with seed
   function generateFullBoard(seed) {
     const board = Array.from({length: SIZE}, () => Array(SIZE).fill(0));
     const rand = xorshift(seed);
@@ -283,6 +465,7 @@
     return board;
   }
 
+  // Remove cells from full board to create puzzle of cluesTarget clues
   function removeCells(board, cluesTarget, seed) {
     const puzzle = board.map(row => row.slice());
     const rand = xorshift(seed + 1);
@@ -300,10 +483,10 @@
       let backup = puzzle[row][col];
       puzzle[row][col] = 0;
 
-      // Unique solution check simplified: count solutions up to 2 only
+      // Unique solution check (stop at 2 solutions)
       let solutions = 0;
       function countSolutions(bd) {
-        if (solutions > 1) return; // early stop
+        if (solutions > 1) return;
         for (let r = 0; r < SIZE; r++) {
           for (let c = 0; c < SIZE; c++) {
             if (bd[r][c] === 0) {
@@ -335,46 +518,151 @@
     return puzzle;
   }
 
-  // Determine difficulty from clues count
+  // Map clues to difficulty
   function getDifficultyFromClues(clues) {
     if (clues >= 36) return 'Easy';
     if (clues >= 28) return 'Medium';
     return 'Hard';
   }
 
+  // Timer functions
+  function startTimer() {
+    if(timerInterval) clearInterval(timerInterval);
+    secondsElapsed = 0;
+    updateTimer();
+    timerInterval = setInterval(() => {
+      secondsElapsed++;
+      updateTimer();
+    }, 1000);
+  }
+  function updateTimer() {
+    let mins = Math.floor(secondsElapsed / 60);
+    let secs = secondsElapsed % 60;
+    timerElem.textContent = `Time: ${mins.toString().padStart(2,'0')}:${secs.toString().padStart(2,'0')}`;
+  }
+  function resetTimer() {
+    if(timerInterval) clearInterval(timerInterval);
+    secondsElapsed = 0;
+    timerElem.textContent = 'Time: 00:00';
+  }
+
+  // Generate a new puzzle
   function generatePuzzle() {
     clearGrid();
 
-    // Generate a random seed for the puzzle
     const seed = Math.floor(Math.random() * 1e9);
-
-    // Generate full solved board
     const fullBoard = generateFullBoard(seed);
 
-    // Decide clues count randomly to simulate difficulty
-    // Easy: 36-40 clues, Medium: 28-35, Hard: 22-27
     const clueRanges = {
       easy: [36,40],
       medium: [28,35],
       hard: [22,27]
     };
-
-    // Randomly pick a difficulty level weighted equally
     const difficulties = ['easy', 'medium', 'hard'];
     const chosenDifficulty = difficulties[Math.floor(Math.random() * difficulties.length)];
     const [minClues, maxClues] = clueRanges[chosenDifficulty];
     const cluesCount = Math.floor(Math.random() * (maxClues - minClues + 1)) + minClues;
 
-    // Remove cells to create puzzle
     const puzzle = removeCells(fullBoard, cluesCount, seed);
 
     updateBoard(puzzle);
 
     seedIdElem.textContent = seed;
     difficultyNameElem.textContent = getDifficultyFromClues(cluesCount);
+
+    startTimer();
   }
 
+  // Solve button action
+  function solveSudoku() {
+    const board = getBoard();
+    if (solve(board)) {
+      updateBoard(board);
+      alert('Puzzle solved!');
+      if(timerInterval) clearInterval(timerInterval);
+    } else {
+      alert('No solution exists for the current puzzle.');
+    }
+  }
+
+  // Download PNG of the sudoku grid with numbers
+  function downloadPNG() {
+    const cellSize = 48;
+    const padding = 10;
+    const canvasSize = cellSize * SIZE + padding * 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvasSize;
+    canvas.height = canvasSize;
+    const ctx = canvas.getContext('2d');
+
+    // Background
+    ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--input-bg');
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Draw grid lines
+    ctx.strokeStyle = getComputedStyle(document.body).getPropertyValue('--primary-color');
+    ctx.lineWidth = 2;
+    for(let i=0; i<=SIZE; i++) {
+      ctx.lineWidth = (i % 3 === 0) ? 4 : 1;
+      // vertical
+      ctx.beginPath();
+      ctx.moveTo(padding + i*cellSize, padding);
+      ctx.lineTo(padding + i*cellSize, padding + SIZE*cellSize);
+      ctx.stroke();
+      // horizontal
+      ctx.beginPath();
+      ctx.moveTo(padding, padding + i*cellSize);
+      ctx.lineTo(padding + SIZE*cellSize, padding + i*cellSize);
+      ctx.stroke();
+    }
+
+    // Draw numbers
+    ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--input-text');
+    ctx.font = 'bold 26px Segoe UI, Tahoma, Geneva, Verdana, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for(let r=0; r<SIZE; r++) {
+      for(let c=0; c<SIZE; c++) {
+        const val = document.getElementById(`cell-${r}-${c}`).value;
+        if(val && /^[1-9]$/.test(val)) {
+          ctx.fillText(val, padding + c*cellSize + cellSize/2, padding + r*cellSize + cellSize/2);
+        }
+      }
+    }
+
+    // Seed and Difficulty text
+    ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--primary-color');
+    ctx.font = 'bold 14px Segoe UI, Tahoma, Geneva, Verdana, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`Seed ID: ${seedIdElem.textContent}`, padding, canvas.height - padding - 24);
+    ctx.fillText(`Difficulty: ${difficultyNameElem.textContent}`, padding, canvas.height - padding - 8);
+
+    // Create download link
+    const link = document.createElement('a');
+    link.download = `sudoku_${seedIdElem.textContent}_${difficultyNameElem.textContent}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  }
+
+  // Theme switching
+  themeSelect.addEventListener('change', e => {
+    document.body.className = e.target.value;
+  });
+
+  // Button event bindings
+  solveBtn.addEventListener('click', solveSudoku);
+  clearBtn.addEventListener('click', () => {
+    clearGrid();
+    resetTimer();
+  });
+  generateBtn.addEventListener('click', generatePuzzle);
+  downloadBtn.addEventListener('click', downloadPNG);
+
+  // Initialize UI
   createGrid();
+  createNumberButtons();
+  resetTimer();
 
 </script>
 
